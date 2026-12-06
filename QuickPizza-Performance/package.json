@@ -1,0 +1,19 @@
+{
+  "name": "quickpizza-performance-k6",
+  "version": "1.0.0",
+  "description": "K6 performance suite for QuickPizza API",
+  "private": true,
+  "engines": {
+    "k6": ">=0.50.0"
+  },
+  "scripts": {
+    "linea-base": "mkdir -p results && k6 run -e SCENARIO_NAME=linea-base tests/linea-base/main.js",
+    "carga": "mkdir -p results && k6 run -e SCENARIO_NAME=carga tests/carga/main.js",
+    "estres": "mkdir -p results && k6 run -e SCENARIO_NAME=estres tests/estres/main.js",
+    "spike": "mkdir -p results && k6 run -e SCENARIO_NAME=spike tests/spike/main.js",
+    "soak": "mkdir -p results && k6 run -e SCENARIO_NAME=soak tests/soak/main.js",
+    "all": "bash run-all.sh",
+    "report:summary": "jq '.metrics.http_req_duration.values' results/*-summary.json 2>/dev/null || python -m json.tool results/*-summary.json | grep http_req_duration"
+  },
+  "devDependencies": {}
+}

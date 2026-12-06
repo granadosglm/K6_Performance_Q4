@@ -1,0 +1,4 @@
+global:
+  scrape_interval: 15s
+# k6 empuja las métricas por remote write (/api/v1/write); no hay targets que raspar.
+scrape_configs: []

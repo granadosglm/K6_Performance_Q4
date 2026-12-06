@@ -1,0 +1,11 @@
+# Threshold tier declaration
+- project: QuickPizza-Performance
+- tier: Conservative
+- reason: HU-PERF-001 exige p95<500ms y p99<1000ms (SLA estricto, umbral del tier Conservative). La HU fija errorRate<0.01, que es más permisivo que el 0.001 del tier; se usa el valor de la HU por ser la fuente explícita.
+- p95: 500ms
+- p99: 1000ms
+- error_rate: 0.01
+- checks_pass: 0.99
+- source: HU-PERF-001 (indicada por el solicitante); tier Conservative
+- scope: los 5 escenarios (linea-base, carga, estres, spike, soak) usan los mismos umbrales (shared/thresholds.js)
+- note: son estimaciones sin baseline real; recalibrar con calibrate-k6-thresholds tras la primera corrida. No aflojar para hacer pasar una corrida.
