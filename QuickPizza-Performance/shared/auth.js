@@ -1,39 +1,40 @@
-// QuickPizza-Performance — scenarios/auth.js
-// Autenticación reutilizable. Estrategia: setup() global (auth NO es el SUT), ver .evidence/auth-strategy.md.
+// QuickPizza-Performance — shared/auth.js
+// Helper de autenticación (NO es un escenario ejecutable). Estrategia: setup() global
+// (auth NO es el SUT), ver .evidence/auth-strategy.md.
 //   setup()        -> registra un usuario efímero, hace login y devuelve { token, credentials }.
 //   resolveToken() -> token por VU, tomado de la data de setup().
-//   refreshToken() -> nuevo login cuando un request devuelve 401 (token vencido en corridas largas).
+//   isUnauthorized() -> ante un 401 hace login de nuevo y actualiza el token del VU.
 // No define options: la carga la decide el workload.
 
 import http from 'k6/http';
 import { check } from 'k6';
-import { config } from '../shared/config.js';
-import { buildCredentials, getDefaultHeaders, safeJson } from '../shared/utils.js';
-
-const authTags = (endpoint) => ({ name: endpoint, endpoint, step: 'auth' });
+import { config } from './config.js';
+import { ENDPOINTS as E } from './endpoints.js';
+import { buildCredentials, getDefaultHeaders, safeJson } from './utils.js';
 
 export function registerUser(credentials) {
-  const res = http.post(`${config.baseUrl}/api/users`, JSON.stringify(credentials), {
+  const res = http.post(`${config.baseUrl}${E.register.path()}`, JSON.stringify(credentials), {
     headers: getDefaultHeaders(),
-    tags: authTags('POST /api/users'),
+    tags: E.register.tags,
   });
   check(res, {
-    'POST /api/users status is 201': (r) => r.status === 201,
-  }, { endpoint: 'POST /api/users', step: 'auth' });
+    [E.register.label('status is 201')]: (r) => r.status === 201,
+  }, E.register.checkTags);
   return res;
 }
 
 // Devuelve el token (correlación) o null.
 export function login(credentials) {
+  // set_cookie=false: el token se usa por header, no por cookie.
   const res = http.post(
-    `${config.baseUrl}/api/users/token/login?set_cookie=false`,
+    `${config.baseUrl}${E.login.path()}?set_cookie=false`,
     JSON.stringify(credentials),
-    { headers: getDefaultHeaders(), tags: authTags('POST /api/users/token/login') },
+    { headers: getDefaultHeaders(), tags: E.login.tags },
   );
   const ok = check(res, {
     'login status is 200': (r) => r.status === 200,
     'login returns token': (r) => typeof safeJson(r, 'token') === 'string' && safeJson(r, 'token') !== '',
-  }, { endpoint: 'POST /api/users/token/login', step: 'auth' });
+  }, E.login.checkTags);
   return ok ? safeJson(res, 'token') : null;
 }
 

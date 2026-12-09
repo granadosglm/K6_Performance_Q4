@@ -7,5 +7,5 @@
 - error_rate: 0.01
 - checks_pass: 0.99
 - source: HU-PERF-001 (indicada por el solicitante); tier Conservative
-- scope: los 5 escenarios (linea-base, carga, estres, spike, soak) usan los mismos umbrales (shared/thresholds.js)
+- scope: los 6 escenarios (linea-base, carga, estres, spike, soak, breakpoint) usan los mismos umbrales (shared/thresholds.js). En breakpoint, http_req_failed se declara con abortOnFail (mismo valor del tier) para detener la corrida cuando el SUT ya se rompió.
 - note: son estimaciones sin baseline real; recalibrar con calibrate-k6-thresholds tras la primera corrida. No aflojar para hacer pasar una corrida.

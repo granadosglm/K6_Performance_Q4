@@ -4,7 +4,7 @@
 // Reglas:
 //   - baseUrl siempre desde __ENV.BASE_URL con fallback local.
 //   - Ninguna credencial ni token en el repo: todo llega por __ENV.
-//   - Enums tomados del spec (components.schemas / paths).
+//   - Datos de prueba estáticos (enums del spec) van en shared/shared.data.js, no aquí.
 
 export const config = {
   baseUrl: __ENV.BASE_URL || 'http://localhost:3333',
@@ -15,9 +15,6 @@ export const config = {
   // Credenciales opcionales. Si faltan, setup() genera un usuario efímero por corrida.
   authUsername: __ENV.AUTH_USERNAME || '',
   authPassword: __ENV.AUTH_PASSWORD || '',
-
-  // GET /api/ingredients/{type}: enum del spec
-  ingredientTypes: ['olive_oil', 'tomato', 'mozzarella', 'topping'],
 
   // Duración del escenario soak (opt-in). Rango recomendado 2h-8h.
   soakDuration: __ENV.SOAK_DURATION || '2h',

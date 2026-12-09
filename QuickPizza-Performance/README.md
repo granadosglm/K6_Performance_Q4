@@ -1,129 +1,210 @@
-# QuickPizza-Performance
+# QuickPizza-Performance — Suite K6
 
-Suite de performance K6 para la API de QuickPizza (spec OpenAPI 3.0.3 v1.0.0). Generada con el skill `k6-greenfield`.
+Arquetipo de pruebas de performance con [k6](https://k6.io) para la API de QuickPizza (spec OpenAPI 3.0.3 v1.0.0), propuesto al chapter de calidad. Un solo flujo de negocio (catálogo → pizza → consulta → calificación → limpieza) ejecutado con distintos perfiles de carga.
 
-## Prerequisitos
+## Requisitos
 
 | Herramienta | Versión | Notas |
-|---|---|---|
-| k6 | `>= 0.50.0` (probado con 2.2.0) | Los scripts importan `jslib.k6.io` (k6-utils 1.2.0, k6-summary 0.0.2): requiere egress. |
-| QuickPizza | local en `http://localhost:3333` | Ver `Manual - Levantar QuickPizza en local.pdf` en la raíz del repo. |
-| Docker | opcional | Solo para Prometheus + Grafana (`observability/`). |
-| jq o python | opcional | Leer `results/*-summary.json`. |
+|-------------|---------|-------|
+| k6 | `>= 0.50` (probado con 2.2.0) | Los scripts importan `jslib.k6.io` (k6-utils, k6-summary): requiere salida a internet |
+| QuickPizza | local en `http://localhost:3333` | Ver `Manual - Levantar QuickPizza en local.pdf` en la raíz del repo |
+| bash | | En Windows: Git Bash o WSL |
+| Docker | opcional | Solo para Prometheus + Grafana (`observability/`) |
+| jq o python | opcional | Leer `results/*-summary.json` |
 
-## Variables de entorno
-
-| Variable | Obligatoria | Descripción |
-|---|---|---|
-| `BASE_URL` | No (default `http://localhost:3333`) | URL del SUT |
-| `AUTH_TOKEN` | No | Token ya emitido. Si se define, `setup()` no registra ni hace login |
-| `AUTH_USERNAME` / `AUTH_PASSWORD` | No | Credenciales propias. Sin ellas se crea un usuario efímero `perf_<random>` por corrida |
-| `SOAK_DURATION` | No (default `2h`) | Duración del escenario soak |
-| `SCENARIO_NAME` | No (lo ponen `run-all.sh` y `npm run`) | Nombre usado en `results/<escenario>-<timestamp>-summary.json` |
-| `PROMETHEUS` | No | `true` en `run-all.sh` para exportar métricas |
-
-No hay tokens ni credenciales en el repo.
-
-## Quick start
+## Inicio rápido
 
 ```bash
 k6 version
-mkdir -p results     # k6 no crea la carpeta; run-all.sh y npm run ya lo hacen
+k6 run tests/linea-base/main.js --vus 1 --iterations 1   # smoke 1:1: valida el scaffold sin aplicar carga
 
-# 1. Smoke 1:1 (valida el scaffold, no aplica carga)
-k6 run tests/linea-base/main.js --vus 1 --iterations 1
+npm run linea-base     # smoke
+npm run carga          # load
+npm run estres         # stress
 
-# 2. Un escenario
-npm run linea-base      # o: carga | estres | spike | soak
-
-# 3. Suite estándar (linea-base -> carga -> estres)
-./run-all.sh
-
-# 4. Los 5 escenarios, o una selección
-./run-all.sh linea-base carga estres spike soak
-./run-all.sh spike
+./run-all.sh                          # linea-base → carga → estres
+./run-all.sh spike soak breakpoint    # escenarios opt-in
 ```
+
+Si ejecutas `k6 run` directo, crea antes la carpeta con `mkdir -p results` (k6 no la crea; `run-all.sh` sí).
+
+Todos los scripts de npm pasan por `run-all.sh`, así que comparten tags y salida a Prometheus. Duraciones y perfiles: ver la tabla de escenarios.
+
+`run-all.sh` se detiene en el primer fallo: si un umbral se rompe, k6 termina con código distinto de 0 y no corre los escenarios siguientes (por eso `linea-base` debe pasar antes de `carga`).
 
 ## Escenarios
 
-Vocabulario de negocio (decisión única, aplicada a carpetas, scripts npm, `run-all.sh` y reportes). Equivalencia en `SCENARIO_LABELS` de `shared/config.js`.
+Los nombres en español son el vocabulario de negocio y se usan igual en carpetas, scripts de npm, `run-all.sh` y reportes.
 
-| Negocio | k6 docs | Carga | Executor | Duración |
-|---|---|---|---|---|
-| `linea-base` | smoke | 3 VUs (~30% de la sostenida) | `ramping-vus` | 5 min |
-| `carga` | load | 10 VUs (100%) | `ramping-vus` | 12 min |
-| `estres` | stress | 100% -> 200% -> 300% (6 -> 11 -> 17 iteraciones / 10 s) | `ramping-arrival-rate` | 10 min |
-| `spike` (opt-in) | spike | 3 -> 40 VUs en 30 s, sostiene 1 min, vuelve a 3 | `ramping-vus` | 5,5 min |
-| `soak` (opt-in) | soak | 10 VUs constantes | `constant-vus` | 2 h (`SOAK_DURATION`) |
+| Escenario | En k6 docs | Perfil | Executor | Duración | Opt-in |
+|-----------|-----------|--------|----------|----------|--------|
+| `linea-base` | smoke | 3 VUs (~30% de la carga) | `ramping-vus` | ~5 min | No |
+| `carga` | load | 0→10 VUs, sostiene 10 | `ramping-vus` | ~12 min | No |
+| `estres` | stress | tasa 5→6→11→17 iteraciones/10s (100%→300%) | `ramping-arrival-rate` | ~10 min | No |
+| `spike` | spike | 3→40 VUs en 30s y vuelve a 3 | `ramping-vus` | ~5,5 min | Sí |
+| `soak` | soak | 10 VUs constantes | `constant-vus` | `SOAK_DURATION` (2h) | Sí |
+| `breakpoint` | breakpoint | tasa 5→55 iteraciones/10s (~1000%) | `ramping-arrival-rate` | 20 min | Sí |
 
-Los volúmenes (10 VUs sostenidos, picos de 30-40 VUs) son supuestos: la HU no los declara. Ajustarlos en `workloads/` cuando haya cifras reales. Una iteración dura unos 18 s por las pausas, por eso `estres` controla la tasa de iteraciones y no los VUs.
+Los volúmenes (10 VUs sostenidos, picos de 30-40 VUs) son supuestos: la HU no los declara. Ajústalos en `workloads/` cuando haya cifras reales. Una iteración dura unos 18 s por las pausas de 1 a 5 s entre pasos, por eso `estres` y `breakpoint` controlan la tasa de iteraciones y no los VUs.
 
-`spike` y `soak` están activados por pedido explícito del solicitante (`.evidence/scenarios-opt-in.md`).
+`spike`, `soak` y `breakpoint` están activados por pedido explícito del solicitante (`.evidence/scenarios-opt-in.md`). `breakpoint` busca el límite del SUT y puede tumbarlo: correrlo solo en el ambiente acordado.
+
+## Flujo de negocio
+
+Cada iteración ejecuta estos pasos en orden:
+
+1. `GET /api/ingredients/{type}`: `type` aleatorio del enum del spec.
+2. `POST /api/pizza`: captura `pizzaId`.
+3. `GET /api/pizza/{id}`: verifica que la respuesta devuelva ese mismo id.
+4. `POST /api/ratings` con `pizza_id` y `stars` aleatorio 1-5: captura `ratingId`.
+5. `GET /api/ratings/{id}`.
+6. `DELETE /api/ratings/{id}`: limpieza.
+
+## Variables de entorno
+
+| Variable | Uso | Default |
+|----------|-----|---------|
+| `BASE_URL` | URL del SUT | `http://localhost:3333` |
+| `AUTH_TOKEN` | Token ya emitido. Si existe, no se registra usuario y **no hay refresh** ante 401 | vacío |
+| `AUTH_USERNAME` / `AUTH_PASSWORD` | Credenciales opcionales; si faltan se crea un usuario efímero `perf_<random>` por corrida | vacío |
+| `PROMETHEUS` | `true` envía las métricas a Prometheus por remote write | `false` |
+| `K6_PROMETHEUS_RW_SERVER_URL` | Endpoint de remote write | `http://localhost:9090/api/v1/write` |
+| `SOAK_DURATION` | Duración del soak | `2h` |
+| `K6_ENV` | Ambiente del SUT (`local`, `qa`, …); tag `env` | `local` |
+| `BUILD_ID` | Id de la corrida; define el `testid` (`<escenario>-<BUILD_ID>`) | `local-<timestamp>` |
+| `SCENARIO_NAME` / `TESTID` | Los define `run-all.sh`. Si ejecutas `k6 run` directo, el JSON usa los valores por defecto | `default` / `adhoc` |
+
+No hay tokens ni credenciales en el repo.
+
+En CI usa un `BUILD_ID` único, por ejemplo `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`. Con un valor fijo, dos corridas distintas se mezclan en Grafana.
 
 ## Estructura
 
 ```
-shared/      config.js, utils.js, thresholds.js, handle-summary.js
-scenarios/   auth.js (setup + token), pizza-rating.js (flujo de negocio, sin options)
-workloads/   un archivo por escenario (executor, stages, tags, thresholds)
-tests/       <escenario>/main.js: re-exporta options + flujo + handleSummary
-observability/  Prometheus + Grafana (docker compose)
-.evidence/   tier, opt-in, estrategia de auth, smoke 1:1
+QuickPizza-Performance/
+├── shared/                     Código reutilizable por todos los escenarios
+│   ├── config.js               Lo que varía por ambiente o corrida (URL, credenciales, soak)
+│   ├── data.js                 Datos estáticos del spec: enums y constantes
+│   ├── endpoints.js            Paths del SUT; de ahí salen los tags y nombres de check
+│   ├── utils.js                Funciones: headers, builders de payload, random
+│   ├── auth.js                 Helper de autenticación (no es un escenario)
+│   ├── thresholds.js           Tier Conservative único
+│   └── handle-summary.js       Escribe results/*.json con metadata
+│
+├── scenarios/                  QUÉ se hace (flujo de negocio, sin options)
+│   └── pizza-rating.js         catálogo → pizza → consulta → calificación → limpieza
+│
+├── workloads/                  CUÁNTA carga (executor, stages y thresholds)
+│   ├── linea-base.js           smoke
+│   ├── carga.js                load
+│   ├── estres.js               stress
+│   ├── spike.js                opt-in
+│   ├── soak.js                 opt-in
+│   └── breakpoint.js           opt-in
+│
+├── tests/                      Puntos de entrada que ejecuta k6
+│   └── <escenario>/main.js     Re-exporta options + flujo + handleSummary
+│
+├── observability/              Prometheus + Grafana (opcional)
+│   ├── docker-compose.yml
+│   ├── prometheus.yml
+│   └── grafana/provisioning/
+│
+├── docs/                       Arquitectura detallada (diagrama por componente)
+├── .evidence/                  Decisiones y evidencia (tier, auth, opt-in, trazabilidad)
+├── results/                    JSON de cada corrida (en .gitignore)
+├── run-all.sh                  Orquestador: tags, Prometheus y orden de ejecución
+└── package.json                Atajos npm que llaman a run-all.sh
 ```
 
-## Flujo y correlación dinámica
+El detalle de cada componente (checks, tags y correlación por paso, parámetros de cada workload, contenido de `.evidence/`) está en [`docs/arquitectura-quickpizza-k6.md`](docs/arquitectura-quickpizza-k6.md). Si ambos difieren, manda este README.
 
-`scenarios/pizza-rating.js`, con `sleep(randomIntBetween(1, 5))` entre pasos:
+**Quién importa a quién** (nunca al revés):
 
-1. `GET /api/ingredients/{type}`: `type` aleatorio del enum del spec.
-2. `POST /api/pizza`: captura `pizzaId` (`pizza.id`).
-3. `GET /api/pizza/{id}`: usa `pizzaId` y verifica que la respuesta devuelva ese mismo id.
-4. `POST /api/ratings` con `pizza_id = pizzaId` y `stars` aleatorio 1-5: captura `ratingId`.
-5. `GET /api/ratings/{id}`.
-6. `DELETE /api/ratings/{id}`: limpieza.
+```
+tests/<escenario>/main.js ──► workloads/<escenario>.js ──► shared/thresholds.js
+                          ├─► scenarios/pizza-rating.js ──► shared/{config,data,endpoints,utils,auth}.js
+                          └─► shared/handle-summary.js
+```
 
-Ningún ID está hardcodeado. Cada ID dependiente tiene guard clause: si falta, la iteración se corta con un `console.warn`.
+`scenarios/` no sabe cuánta carga se aplica y `workloads/` no sabe qué flujo corre. Por eso el mismo flujo se reutiliza en los 6 perfiles sin duplicar código.
 
-## Decisiones
+## Convenciones
 
-- **Auth `spec`.** El spec declara `securitySchemes.authToken` (apiKey, header `Authorization`, formato `Token <valor>`). El header se arma como `Authorization: Token <token>` (no `Bearer`).
-- **Token por `setup()`.** Auth no es el SUT: un registro y un login por corrida evitan mezclar la latencia de login con la del flujo. Si un paso devuelve 401, el VU repite el login con las credenciales de `setup()` y retoma en la siguiente iteración. El TTL del token no está en el spec y no se verificó. Detalle en `.evidence/auth-strategy.md`.
-- **Tier Conservative según HU-PERF-001** (`.evidence/tier-declared.md`, `shared/thresholds.js`):
+### Dónde va cada cosa
 
-  | Métrica | Umbral |
-  |---|---|
-  | `http_req_duration` | `p(95)<500`, `p(99)<1000` |
-  | `http_req_failed` | `rate<0.01` |
-  | `checks` | `rate>0.99` |
+| Si es… | Va en | Ejemplo |
+|--------|-------|---------|
+| Un valor que cambia por ambiente o corrida | `shared/config.js`, siempre vía `__ENV` | `BASE_URL`, `SOAK_DURATION` |
+| Un dato fijo del spec que casi no cambia | `shared/data.js` | `INGREDIENT_TYPES` |
+| El path de un endpoint | `shared/endpoints.js`, nunca escrito a mano en otro archivo | `ENDPOINTS.getPizza` |
+| Una función reutilizable | `shared/utils.js` | `randomIngredientType()` |
+| Login, token o refresh | `shared/auth.js` | `setup()`, `isUnauthorized()` |
+| Un paso de negocio (requests + checks) | `scenarios/` | `pizza-rating.js` |
+| Executor, stages o thresholds | `workloads/` | `carga.js` |
+| Un entry point para k6 | `tests/<escenario>/main.js` | `tests/carga/main.js` |
 
-  `errorRate<0.01` viene de la HU y es más permisivo que el 0.001 del tier Conservative. Los 5 escenarios usan los mismos umbrales: en `estres` y `spike` un umbral que falla es el hallazgo, no se afloja. Son estimaciones sin baseline real; recalibrar tras la primera corrida y registrar cualquier cambio en `.evidence/tier-changelog.md`.
-- **Tags.** Cada request lleva `name` fijo (sin ids, evita explosión de series en Prometheus), `endpoint` y `step`; cada workload agrega `scenario`.
-- **Checks sin excepciones.** `safeJson()` evita que un timeout o conexión rechazada bajo estrés lance una excepción dentro de `check()`; el check falla y queda contado.
-- **Resultados.** `results/<escenario>-<timestamp>-summary.json` (ignorado por git). Sirven de insumo para calibrar thresholds.
+Regla práctica: si el valor cambia entre corridas es config; si solo cambia cuando cambia el contrato de la API es data.
 
-## Métricas a Grafana / Prometheus
+### Al agregar o modificar un escenario
 
-k6 usa el output `experimental-prometheus-rw` (remote write). Se envían p(95), p(99), avg y max de las métricas Trend.
+- **Nombre único en todas partes.** El escenario se llama igual en `workloads/`, `tests/`, el script de npm y el tag `scenario`. Si difiere, se rompe el filtro de Grafana.
+- **Sin credenciales en el repo.** Todo llega por `__ENV`.
+- **Correlación dinámica.** `token`, `pizzaId` y `ratingId` salen de las respuestas, nunca hardcodeados. Cada ID dependiente tiene guard clause: si el paso anterior falló, el flujo corta en vez de encadenar errores.
+- **Endpoints en un solo lugar.** Un endpoint nuevo se declara en `shared/endpoints.js` (método, path y `step`) y ningún otro archivo escribe un path. De esa definición salen la URL, los tags del request (`name`, `endpoint`, `step`) y el nombre de sus checks, así no pueden desincronizarse.
+- **Tags y checks.** Los `step` son `catalog`, `recommend`, `rate`, `cleanup` y `auth`. `name` es fijo, sin IDs, para no explotar las series en Prometheus. Los dashboards filtran por ellos, por ejemplo `http_req_duration{step:recommend}`.
+
+### Thresholds
+
+Un único Tier Conservative (HU-PERF-001) para todos los escenarios, declarado en `.evidence/tier-declared.md`:
+
+| Métrica | Umbral |
+|---------|--------|
+| `http_req_duration` | `p(95)<500`, `p(99)<1000` |
+| `http_req_failed` | `rate<0.01` |
+| `checks` | `rate>0.99` |
+
+`rate<0.01` viene de la HU y es más permisivo que el 0.001 del tier Conservative estándar.
+
+En estrés, spike y breakpoint un umbral roto es el hallazgo, no un motivo para aflojarlo. Son estimaciones sin baseline real: tras la primera corrida, recalibra con el workflow `calibrate-k6-thresholds` sobre `results/*-summary.json`. Cualquier cambio exige actualizar `tier-declared.md` y `tier-changelog.md`.
+
+## Decisiones de diseño
+
+- **Auth con esquema `spec`.** El spec declara `authToken` (apiKey, header `Authorization`, formato `Token <valor>`). El header es `Authorization: Token <token>`, no `Bearer`.
+- **Un login por corrida.** Auth no es el SUT: registrar y hacer login una vez en `setup()` evita mezclar la latencia de login con la del flujo. Ante un 401 el VU repite el login y retoma en la siguiente iteración. El TTL del token no está en el spec y no se verificó. Detalle en `.evidence/auth-strategy.md`.
+- **Checks sin excepciones.** `safeJson()` evita que un timeout o una conexión rechazada bajo estrés lance una excepción dentro de `check()`: el check falla y queda contado.
+
+## Trazabilidad y observabilidad
+
+Cada corrida lleva los tags `testid` y `env` en todas sus métricas, y `metadata` (`testid`, `env`, `scenario`, `generatedAt`) en el JSON de resultados, que queda en `results/<escenario>-<timestamp>-summary.json` (la carpeta no se versiona).
 
 ```bash
-docker compose -f observability/docker-compose.yml up -d     # Prometheus :9090, Grafana :3000
-PROMETHEUS=true ./run-all.sh carga
-# o sin run-all.sh:
-K6_PROMETHEUS_RW_SERVER_URL=http://localhost:9090/api/v1/write \
-K6_PROMETHEUS_RW_TREND_STATS="p(95),p(99),avg,max" \
-  k6 run -o experimental-prometheus-rw --tag testid=carga-manual tests/carga/main.js
+docker compose -f observability/docker-compose.yml up -d
+PROMETHEUS=true K6_ENV=qa ./run-all.sh linea-base carga
+# Grafana: http://localhost:3000 (admin/admin la primera vez)
+# Importar el dashboard "k6 Prometheus" (ID 19665) y filtrar por testid y env
 ```
 
-Grafana (http://localhost:3000, admin/admin) ya trae el datasource `Prometheus`. Importar el dashboard oficial "k6 Prometheus" (ID 19665) y filtrar por `testid`. `run-all.sh` pone `testid=<escenario>-<fecha>` en cada corrida.
+El datasource `Prometheus` ya viene provisionado en Grafana. Se envían p(95), p(99), avg y max de las métricas Trend (`K6_PROMETHEUS_RW_TREND_STATS`). Sin `run-all.sh`:
+
+```bash
+K6_PROMETHEUS_RW_SERVER_URL=http://localhost:9090/api/v1/write \
+K6_PROMETHEUS_RW_TREND_STATS="p(95),p(99),avg,max" \
+  k6 run -o experimental-prometheus-rw --tag testid=carga-manual --tag env=local tests/carga/main.js
+```
+
+## Agregar un escenario o perfil nuevo
+
+1. Crear `workloads/<nombre>.js` con `options` (incluye `tags: { scenario: '<nombre>' }`) y agregar su alias en `shared/thresholds.js`.
+2. Crear `tests/<nombre>/main.js` con el mismo re-export de los demás tests.
+3. Agregar el script `"<nombre>": "bash run-all.sh <nombre>"` en `package.json`.
+4. Si es opt-in, documentarlo en `.evidence/scenarios-opt-in.md` y actualizar el diagrama de arquitectura.
 
 ## Estado de verificación
 
-- `k6 inspect` válido para los 5 `tests/*/main.js`.
-- Smoke 1:1 contra QuickPizza real: **no ejecutado** (SUT apagado, sin Docker en el equipo). Con un mock descartable construido desde el spec, 15/15 checks pasan (`.evidence/smoke-1-1-20261206.md`).
-- Los escenarios `carga`, `estres`, `spike` y `soak` no se ejecutaron. Requieren ventana coordinada.
+Actualizar tras la corrida integral.
+
+- Smoke 1:1 contra QuickPizza real: no ejecutado. Contra un mock construido desde el spec, 15/15 checks pasan (`.evidence/smoke-1-1-20261206.md`).
+- `carga`, `estres`, `spike`, `soak` y `breakpoint` no se han ejecutado: requieren ventana coordinada.
 - Riesgo a confirmar en la primera corrida real: `GET /api/pizza/{id}` está en el spec con 200; si el SUT no persiste pizzas devolverá 404 y el paso 3 fallará.
-- Prometheus/Grafana: el output se validó en la CLI de k6; el compose no se levantó (sin Docker).
-
-## Calibración
-
-Los umbrales vienen de la HU, no de un baseline medido. Después de la primera corrida real, calibrar con el workflow `calibrate-k6-thresholds` usando `results/*-summary.json`.
+- Prometheus y Grafana: el output se validó en la CLI de k6; el compose no se ha levantado.

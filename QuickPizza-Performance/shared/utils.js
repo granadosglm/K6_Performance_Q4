@@ -5,6 +5,7 @@
 
 import { randomIntBetween, randomString } from 'https://jslib.k6.io/k6-utils/1.2.0/index.js';
 import { config } from './config.js';
+import { INGREDIENT_TYPES } from './test-data.js';
 
 export { randomIntBetween };
 
@@ -56,5 +57,5 @@ export function buildRatingBody(pizzaId) {
 }
 
 export function randomIngredientType() {
-  return config.ingredientTypes[randomIntBetween(0, config.ingredientTypes.length - 1)];
+  return INGREDIENT_TYPES[randomIntBetween(0, INGREDIENT_TYPES.length - 1)];
 }
