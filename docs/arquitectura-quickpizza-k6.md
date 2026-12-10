@@ -1,8 +1,8 @@
-Arquitectura QuickPizza-Performance
+# Arquitectura QuickPizza-Performance
 
-Detalle de cada componente de la suite. Para uso, variables y convenciones, ver el README; si difieren, manda el README.
+Detalle de cada componente de la suite. Para uso, variables y convenciones, ver el [README](../README.md); si difieren, manda el README.
 
-text
+```text
 ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
 │                                    QuickPizza-Performance                                   │
 │                                     K6 Performance Suite                                    │
@@ -14,7 +14,7 @@ text
 │  shared/                                                                                    │
 │  ├── config.js          ← Configuración centralizada (baseUrl, credenciales, soakDuration)  │
 │  ├── data/                                                                                  │
-│  │   └── data-shares.js ← Datos estáticos del spec (INGREDIENT_TYPES)                       │
+│  │   └── data-shared.js ← Datos estáticos del spec (INGREDIENT_TYPES)                       │
 │  ├── endpoints.js       ← Paths del SUT (única fuente); de ahí salen tags y nombres de check│
 │  ├── utils.js           ← Helpers: headers, builders de payload, credenciales efímeras      │
 │  ├── validations.js     ← Validaciones: statusIs, hasField, fieldEquals, checkEndpoint      │
@@ -175,7 +175,8 @@ text
 │  ├── README.md                    ← Fuente de verdad: uso, variables, estructura y reglas   │
 │  ├── Manual - Levantar QuickPizza en local.pdf   ← Cómo levantar el SUT (requisito)         │
 │  └── docs/                                                                                  │
-│      └── arquitectura-quickpizza-k6.md  ← Este documento: detalle de cada componente        │
+│      ├── arquitectura-quickpizza-k6.md  ← Este documento: detalle de cada componente        │
+│      └── adaptar-a-otra-api.md          ← Qué se reescribe y qué no al llevarlo a otra API  │
 │                                                                                             │
 │  Si el README y este documento difieren, manda el README.                                   │
 │  Prettier no formatea docs/ ni *.md: tablas y diagramas se mantienen a mano.                │
@@ -207,3 +208,4 @@ text
 │  Cada JSON trae `metadata` (testid, env, scenario, generatedAt) y las métricas de k6.       │
 │  Nota: results/ está en .gitignore (no se versiona).                                        │
 └─────────────────────────────────────────────────────────────────────────────────────────────┘
+```

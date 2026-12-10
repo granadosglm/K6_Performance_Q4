@@ -86,7 +86,7 @@ QuickPizza-Performance/
 ├── shared/                     Código reutilizable por todos los escenarios
 │   ├── config.js               Lo que varía por ambiente o corrida (URL, credenciales, soak)
 │   ├── data/
-│   │   └── data-shares.js      Datos estáticos del spec: enums y constantes
+│   │   └── data-shared.js      Datos estáticos del spec: enums y constantes
 │   ├── endpoints.js            Paths del SUT; de ahí salen los tags y nombres de check
 │   ├── utils.js                Funciones: headers, builders de payload, random
 │   ├── validations.js          Validaciones genéricas: statusIs, hasField, fieldEquals y checkEndpoint
@@ -116,7 +116,7 @@ QuickPizza-Performance/
 │   ├── prometheus.yml
 │   └── grafana/provisioning/
 │
-├── docs/                       Arquitectura detallada (diagrama por componente)
+├── docs/                       Arquitectura detallada y guía para adaptar el arquetipo a otra API
 ├── .evidence/                  Decisiones y evidencia (tier, auth, opt-in, trazabilidad)
 ├── results/                    JSON de cada corrida (en .gitignore)
 ├── run-all.sh                  Orquestador: tags, Prometheus y orden de ejecución
@@ -146,7 +146,7 @@ tests/<escenario>/main.js ──► workloads/<escenario>.js ──► shared/th
 | Si es… | Va en | Ejemplo |
 |--------|-------|---------|
 | Un valor que cambia por ambiente o corrida | `shared/config.js`, siempre vía `__ENV` | `BASE_URL`, `SOAK_DURATION` |
-| Un dato fijo del spec que casi no cambia | `shared/data/data-shares.js` | `INGREDIENT_TYPES` |
+| Un dato fijo del spec que casi no cambia | `shared/data/data-shared.js` | `INGREDIENT_TYPES` |
 | El path de un endpoint | `shared/endpoints.js`, nunca escrito a mano en otro archivo | `ENDPOINTS.getPizzaById` |
 | Una función reutilizable | `shared/utils.js` | `randomIngredientType()` |
 | Una validación genérica de respuesta (cómo validar) | `shared/validations.js` | `statusIs(200)`, `fieldEquals('id', pizzaId)` |
@@ -246,6 +246,10 @@ K6_PROMETHEUS_RW_TREND_STATS="p(95),p(99),avg,max" \
 2. Crear en `services/quickpizza-service.js` una función con el mismo nombre que su clave: request, checks propios y `return res`.
 3. Usarla desde el scenario, extraer los IDs que necesite con `safeJson` y mantener las guard clauses.
 4. Si el endpoint es de un `step` nuevo, agregarlo a la lista de la convención de tags.
+
+## Reutilizar el arquetipo con otra API
+
+Qué se deja intacto, qué se reescribe y en qué orden: [`docs/adaptar-a-otra-api.md`](docs/adaptar-a-otra-api.md).
 
 ## Estado de verificación
 
