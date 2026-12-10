@@ -3,4 +3,4 @@ results/
 node_modules/
 .kiro/
 *.log
-.DS_Store
+*.DS_Store
