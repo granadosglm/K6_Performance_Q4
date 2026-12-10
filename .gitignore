@@ -2,3 +2,5 @@
 results/
 node_modules/
 .kiro/
+*.log
+.DS_Store

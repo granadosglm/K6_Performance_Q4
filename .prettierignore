@@ -1,0 +1,10 @@
+node_modules/
+results/
+package-lock.json
+# Documentación: las tablas y el diagrama de cajas se mantienen a mano.
+*.md
+*.txt
+.evidence/
+docs/
+# Scripts shell: no los formatea Prettier.
+*.sh

@@ -1,0 +1,11 @@
+# Auth strategy
+- auth_mode: spec (components.securitySchemes.authToken: apiKey, header Authorization, formato "Token {16 chars}")
+- Estrategia: setup() global + refresh ante 401
+- Justificación: auth no es el SUT. Un solo login por corrida evita mezclar la latencia de /api/users/token/login con la del flujo y evita generar carga artificial en el endpoint de login. Si una respuesta devuelve 401 (token vencido en corridas largas, p. ej. soak), el VU repite el login con las credenciales de setup() y continúa en la siguiente iteración.
+- Credenciales: AUTH_USERNAME / AUTH_PASSWORD por __ENV; si faltan, setup() genera un usuario efímero (perf_<random>) y registra con POST /api/users. AUTH_TOKEN por __ENV omite registro y login.
+- TTL del token: no declarado en el spec; no verificado.
+- Ubicación (2026-12-10): services/auth.js. Es un helper, no un escenario ejecutable (no define options ni default); pizza-rating.js lo importa y re-exporta setup. No llama a k6/http: registro y login son funciones de services/quickpizza-service.js. Vive en services/ y no en shared/ porque depende de esa capa y shared/ es la base (regla de lint).
+- Refresh: isUnauthorized() hace login de nuevo con las credenciales de setup() y actualiza el token del VU; la iteración en curso se descarta y la siguiente usa el token nuevo.
+- Limitaciones: todos los VUs comparten el usuario y token de setup(), así que expiran y refrescan a la vez. Con AUTH_TOKEN externo (credentials: null) no hay refresh: si expira, cada iteración falla.
+- Medición: los requests de auth llevan step: auth y endpoint. Refreshes = http_reqs{endpoint="POST /api/users/token/login"} menos 1 (el login de setup()).
+- Validación: la lógica de refresh se validó localmente con una simulación (stubs de k6); falta observarlo en el soak real. Si el SUT no devuelve ningún 401 en el soak, el camino de refresh no se ejercita: anotarlo aquí junto con el TTL observado.

@@ -1,8 +1,0 @@
-{
-  "_comment": "SLA por defecto. Un ambiente puede sobrescribir valores en config/env/<ENV>.json bajo la clave 'sla'. Tiempos en ms.",
-  "global": { "p95": 800, "p99": 1500, "errorRate": 0.01, "checksRate": 0.99 },
-  "requests": {
-    "login":        { "p95": 500 },
-    "create_pizza": { "p95": 1000 }
-  }
-}

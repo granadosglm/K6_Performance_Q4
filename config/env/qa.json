@@ -1,5 +1,0 @@
-{
-  "baseUrl": "https://CAMBIAR-url-de-qa",
-  "profile": "load",
-  "sla": { "global": { "p95": 1200, "p99": 2500 } }
-}
