@@ -6,10 +6,11 @@ El arquetipo tiene dos zonas. Al cambiar de proyecto solo se toca la zona 2.
 | Archivo | Función |
 |---|---|
 | `main.js` | Arma escenarios, thresholds, setup y resumen |
+| `run.sh` | Ejecuta y deja el reporte HTML, texto y JSON en `results/` |
 | `lib/http-client.js` | Cliente HTTP: baseUrl, JSON, tag `name` obligatorio |
 | `lib/validate.js` | Valida status + campos de la respuesta |
 | `config/settings.js` | Lee `-e` y `config/env/<ENV>.json` |
-| `config/profiles.js` | Perfiles smoke / load / stress |
+| `config/profiles.js` | Perfiles smoke / load / stress / spike / soak |
 | `config/sla.js` | Convierte `config/sla.json` en thresholds |
 | `config/data.js` | Carga CSV con SharedArray |
 
@@ -17,9 +18,9 @@ El arquetipo tiene dos zonas. Al cambiar de proyecto solo se toca la zona 2.
 | Archivo | Qué poner |
 |---|---|
 | `config/env/<ENV>.json` | `baseUrl`, perfil por defecto, overrides de SLA |
-| `config/sla.json` | Tiempos y tasas aceptables, global y por petición |
+| `config/sla.json` | Tiempos y tasas aceptables: global, por petición y por perfil |
 | `data/*.csv` | Datos de prueba |
-| `requests/endpoints.js` | Rutas |
+| `requests/endpoints.js` | Rutas, incluida `health` (`null` si la API no tiene) |
 | `requests/headers.js` | Esquema de autenticación (token, Bearer, API key) |
 | `requests/*.js` | Una función por petición: llama, valida, devuelve lo correlacionado |
 | `scenarios/*-flow.js` | Flujos de negocio (solo orquestan funciones de `requests/`) |

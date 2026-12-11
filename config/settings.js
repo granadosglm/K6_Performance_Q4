@@ -6,8 +6,10 @@
 //   BASE_URL   URL base de la API
 //   PROFILE    smoke | load | stress      -> config/profiles.js
 //   SCENARIO   flujos a correr, separados por coma (ver scenarios/index.js)
-//   VUS        usuarios virtuales (solo perfiles constant-vus)
-//   DURATION   duración (solo perfiles constant-vus), ej. 30s
+//   VUS        usuarios virtuales (perfil constant-vus)
+//   RATE       iteraciones por segundo (perfil constant-arrival-rate)
+//   DURATION   duración (constant-vus y constant-arrival-rate), ej. 30s
+//   RUN_ID     nombre de la carpeta de resultados (lo pone run.sh)
 //   THINK_TIME segundos de pausa entre iteraciones
 //   SEED       false para no crear datos previos en setup()
 // ============================================================================
@@ -28,9 +30,11 @@ export const settings = {
   profile: pick('PROFILE', file.profile || 'smoke'),
   scenarios: pick('SCENARIO', file.scenario || 'pizza-flow').split(',').map((s) => s.trim()),
   vus: Number(pick('VUS', 0)),
+  rate: Number(pick('RATE', 0)),
   duration: pick('DURATION', ''),
   thinkTime: Number(pick('THINK_TIME', 1)),
   seed: pick('SEED', 'true') !== 'false',
+  runId: pick('RUN_ID', ''),
   slaOverrides: file.sla || {},
 };
 

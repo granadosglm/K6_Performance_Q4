@@ -1,8 +1,12 @@
 {
-  "_comment": "SLA por defecto. Un ambiente puede sobrescribir valores en config/env/<ENV>.json bajo la clave 'sla'. Tiempos en ms.",
+  "_comment": "SLA por defecto. Orden de precedencia: este archivo < 'profiles' < 'sla' del ambiente (config/env/<ENV>.json). Tiempos en ms.",
   "global": { "p95": 800, "p99": 1500, "errorRate": 0.01, "checksRate": 0.99 },
   "requests": {
     "login":        { "p95": 500 },
     "create_pizza": { "p95": 1000 }
+  },
+  "profiles": {
+    "stress": { "global": { "p95": 2000, "p99": 4000, "errorRate": 0.05 }, "requests": { "login": { "p95": 1500 }, "create_pizza": { "p95": 2500 } } },
+    "spike":  { "global": { "p95": 2000, "p99": 4000, "errorRate": 0.05 }, "requests": { "login": { "p95": 1500 }, "create_pizza": { "p95": 2500 } } }
   }
 }

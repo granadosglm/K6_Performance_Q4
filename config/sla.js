@@ -1,15 +1,19 @@
-// B5: convierte config/sla.json (+ overrides del ambiente) en thresholds de k6.
-// Núcleo genérico. Para cambiar números edita el JSON, no este archivo.
+// B5: convierte config/sla.json en thresholds de k6. Núcleo genérico.
+// Precedencia: sla.json  <  sla.json.profiles[PROFILE]  <  'sla' del ambiente.
 import { settings } from './settings.js';
 
 const base = JSON.parse(open('./sla.json'));
-const o = settings.slaOverrides;
 
-const global = { ...base.global, ...(o.global || {}) };
-const requests = { ...base.requests };
-Object.entries(o.requests || {}).forEach(([k, v]) => { requests[k] = { ...(requests[k] || {}), ...v }; });
+function merge(a, b) {
+  const out = { global: { ...(a.global || {}), ...(b.global || {}) }, requests: { ...(a.requests || {}) } };
+  Object.entries(b.requests || {}).forEach(([k, v]) => { out.requests[k] = { ...(out.requests[k] || {}), ...v }; });
+  return out;
+}
+
+const effective = merge(merge(base, (base.profiles || {})[settings.profile] || {}), settings.slaOverrides);
 
 export function buildThresholds() {
+  const { global, requests } = effective;
   const t = {
     http_req_failed: [`rate<${global.errorRate}`],
     http_req_duration: [`p(95)<${global.p95}`, `p(99)<${global.p99}`],
